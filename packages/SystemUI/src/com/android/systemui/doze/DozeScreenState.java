@@ -23,6 +23,7 @@ import static com.android.systemui.doze.DozeMachine.State.DOZE_AOD;
 import static com.android.systemui.doze.DozeMachine.State.DOZE_AOD_PAUSED;
 import static com.android.systemui.doze.DozeMachine.State.DOZE_AOD_PAUSING;
 import static com.android.systemui.doze.DozeMachine.State.DOZE_PULSE_DONE;
+import static com.android.systemui.doze.DozeMachine.State.DOZE_REQUEST_PULSE;
 
 import android.hardware.biometrics.BiometricAuthenticator;
 import android.os.Handler;
@@ -160,6 +161,14 @@ public class DozeScreenState implements DozeMachine.Part {
         final boolean turningOff = (oldState.isAlwaysOn() && newState == DOZE)
                 || (oldState == DOZE_AOD_PAUSING && newState == DOZE_AOD_PAUSED);
         final boolean justInitialized = oldState == DozeMachine.State.INITIALIZED;
+        if (messagePending && newState == DOZE_REQUEST_PULSE
+                && screenState == Display.STATE_ON) {
+            // A pulse, such as a finger on the under display fingerprint sensor, must not wait
+            // for the delayed transition into doze that follows turning the screen off.
+            mHandler.removeCallbacks(mApplyPendingScreenState);
+            applyScreenState(screenState);
+            return;
+        }
         if (messagePending || justInitialized || pulseEnding || turningOn) {
             // During initialization, we hide the navigation bar. That is however only applied after
             // a traversal; setting the screen state here is immediate however, so it can happen
