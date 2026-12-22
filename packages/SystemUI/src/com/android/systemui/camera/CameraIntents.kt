@@ -56,8 +56,36 @@ class CameraIntents {
         @JvmStatic
         fun getSecureCameraIntent(context: Context, userId: Int): Intent {
             val intent = Intent(DEFAULT_SECURE_CAMERA_INTENT_ACTION)
-            getOverrideCameraPackage(context, userId)?.let { intent.setPackage(it) }
+            (getOverrideCameraPackage(context, userId) ?: chooseSecureCameraPackage(context, userId))
+                ?.let { intent.setPackage(it) }
             return intent.addFlags(Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
+        }
+
+        /**
+         * The app chooser can't be shown on top of the lock screen, so with several secure cameras
+         * and no default the user would have to unlock first. Use the default for the regular camera
+         * intent if there is one, otherwise the preinstalled camera.
+         */
+        private fun chooseSecureCameraPackage(context: Context, userId: Int): String? {
+            val pm = context.packageManager
+            val intent = Intent(DEFAULT_SECURE_CAMERA_INTENT_ACTION)
+            val flags = PackageManager.MATCH_DEFAULT_ONLY
+            val cameras =
+                pm.queryIntentActivitiesAsUser(intent, flags, userId).map {
+                    it.activityInfo.applicationInfo
+                }
+            fun defaultFor(action: String): String? {
+                val name =
+                    pm.resolveActivityAsUser(Intent(action), flags, userId)
+                        ?.activityInfo
+                        ?.packageName
+                return name?.takeIf { cameras.any { camera -> camera.packageName == it } }
+            }
+            if (cameras.size < 2 || defaultFor(DEFAULT_SECURE_CAMERA_INTENT_ACTION) != null) {
+                return null
+            }
+            return defaultFor(DEFAULT_INSECURE_CAMERA_INTENT_ACTION)
+                ?: cameras.firstOrNull { it.isSystemApp() }?.packageName
         }
 
         @JvmStatic
