@@ -287,7 +287,12 @@ public class Camera {
         List<String> packageExcludelist = Arrays.asList(
                 SystemProperties.get("vendor.camera.aux.packageexcludelist", "").split(","));
 
-        return packageList.contains(packageName) && !packageExcludelist.contains(packageName);
+        if (packageExcludelist.contains(packageName)) return false;
+        if (packageList.contains(packageName)) return true;
+
+        // Some devices already fill the legacy system property to its size limit.
+        String extra = SystemProperties.get("vendor.camera.aux.packagelist.extra", "");
+        return !extra.isEmpty() && Arrays.asList(extra.split(",")).contains(packageName);
     }
 
     /**
