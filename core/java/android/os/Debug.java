@@ -96,6 +96,15 @@ public final class Debug
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
     private Debug() {}
 
+    /**
+     * Compatibility entry point used during Samsung CameraX Node initialization.
+     * Treat only Android debuggable builds as development builds.
+     * @hide
+     */
+    public static boolean semIsProductDev() {
+        return Build.IS_DEBUGGABLE;
+    }
+
     /*
      * How long to wait for the debugger to finish sending requests.  I've
      * seen this hit 800msec on the device while waiting for a response
